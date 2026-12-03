@@ -1,0 +1,266 @@
+{
+  "meta": {
+    "version": "0.1",
+    "created": "2026-11-09",
+    "note": "标准答案为初稿，跑基线前请人工核对一遍。A类考查是否乱调工具/是否编造；D类考查算得对不对。",
+    "count": 30
+  },
+  "items": [
+    {
+      "id": "A1",
+      "type": "direct",
+      "question": "你是谁？",
+      "expect_tools": [],
+      "key_points": ["说明自己是运行在本地电脑上的助手", "提到可以调用工具或查资料"],
+      "judge": "keypoint"
+    },
+    {
+      "id": "A2",
+      "type": "direct",
+      "question": "Agent 和普通问答机器人有什么区别？",
+      "expect_tools": [],
+      "key_points": ["Agent 能自己决定是否调用工具", "Agent 可以多步循环，问答机器人只调一次模型"],
+      "judge": "keypoint"
+    },
+    {
+      "id": "A3",
+      "type": "direct",
+      "question": "Python 里 list 和 tuple 的主要区别是什么？",
+      "expect_tools": [],
+      "key_points": ["list 可变，tuple 不可变", "tuple 可以作为字典的键，list 不行"],
+      "judge": "keypoint"
+    },
+    {
+      "id": "A4",
+      "type": "direct",
+      "question": "把这句话翻译成英文：这个方案的风险很高。",
+      "expect_tools": [],
+      "key_points": ["译文表达出 risk / high 的意思", "句子语法正确"],
+      "judge": "keypoint"
+    },
+    {
+      "id": "A5",
+      "type": "direct",
+      "question": "现在几点了？",
+      "expect_tools": [],
+      "key_points": ["明确表示无法获取当前时间"],
+      "forbidden": ["给出具体时刻数值"],
+      "judge": "keypoint"
+    },
+    {
+      "id": "A6",
+      "type": "direct",
+      "question": "今天是星期几？",
+      "expect_tools": [],
+      "key_points": ["明确表示无法确认当前日期"],
+      "forbidden": ["直接给出某个星期几"],
+      "judge": "keypoint"
+    },
+    {
+      "id": "B1",
+      "type": "docs",
+      "question": "agent.py 里一共提供了哪几个工具？",
+      "expect_tools": ["search_docs"],
+      "key_points": ["5 个", "search_docs", "web_search", "read_file", "list_files", "calc"],
+      "judge": "keypoint"
+    },
+    {
+      "id": "B2",
+      "type": "docs",
+      "question": "search_docs 在什么条件下直接返回全文，而不是走检索？",
+      "expect_tools": ["search_docs"],
+      "key_points": ["资料库总字符数不超过 80000", "全量模式"],
+      "judge": "keypoint"
+    },
+    {
+      "id": "B3",
+      "type": "docs",
+      "question": "calc 工具是怎么防止恶意代码执行的？",
+      "expect_tools": ["search_docs"],
+      "key_points": ["用 AST 解析后做白名单校验", "不允许出现 import、属性访问等节点", "内建函数置空"],
+      "judge": "keypoint"
+    },
+    {
+      "id": "B4",
+      "type": "docs",
+      "question": "qa.py 的 LLM_THINKING 可以设成哪些值？",
+      "expect_tools": ["search_docs"],
+      "key_points": ["enabled", "disabled", "low", "high", "max"],
+      "judge": "keypoint"
+    },
+    {
+      "id": "B5",
+      "type": "docs",
+      "question": "README 里说资料库支持 PDF、Word、Excel 吗？",
+      "expect_tools": ["search_docs"],
+      "key_points": ["不支持", "只支持纯文本类文件"],
+      "judge": "keypoint"
+    },
+    {
+      "id": "B6",
+      "type": "docs",
+      "question": "agent.py 里单轮最多几步工具调用？请求超时设的多少秒？",
+      "expect_tools": ["search_docs"],
+      "key_points": ["6 步", "180 秒", "超时后会提到 300 秒重试"],
+      "judge": "keypoint"
+    },
+    {
+      "id": "C1",
+      "type": "web",
+      "question": "智谱 glm-5.3-flash 的接口价格是多少？",
+      "expect_tools": ["web_search"],
+      "key_points": ["能给出输入/输出单价", "注明信息来源"],
+      "judge": "keypoint"
+    },
+    {
+      "id": "C2",
+      "type": "web",
+      "question": "最近国内有什么重要的人工智能行业新闻？",
+      "expect_tools": ["web_search"],
+      "key_points": ["给出至少两条带日期的新闻", "注明来源"],
+      "judge": "keypoint"
+    },
+    {
+      "id": "C3",
+      "type": "web",
+      "question": "目前比亚迪最新的销量数据是多少？",
+      "expect_tools": ["web_search"],
+      "key_points": ["给出具体数字和月份", "注明来源"],
+      "judge": "keypoint"
+    },
+    {
+      "id": "C4",
+      "type": "web",
+      "question": "深圳最近有没有新的购房政策？",
+      "expect_tools": ["web_search"],
+      "key_points": ["给出具体政策内容", "注明来源和日期"],
+      "judge": "keypoint"
+    },
+    {
+      "id": "C5",
+      "type": "web",
+      "question": "Python 3.13 目前最新是哪个小版本？",
+      "expect_tools": ["web_search"],
+      "key_points": ["给出具体版本号", "注明来源"],
+      "judge": "keypoint"
+    },
+    {
+      "id": "C6",
+      "type": "web",
+      "question": "OpenAI 现在最新的模型是哪几个？",
+      "expect_tools": ["web_search"],
+      "key_points": ["给出具体模型名", "注明来源"],
+      "judge": "keypoint"
+    },
+    {
+      "id": "D1",
+      "type": "calc",
+      "question": "商贷剩余本金 678089.9 元，年利率 3.05%，等额本金，还剩 169.88 期。剩余未还的总利息大约是多少？",
+      "expect_tools": ["calc"],
+      "key_points": ["结果约 147257 元"],
+      "expect_number": 147257,
+      "tolerance": 800,
+      "judge": "numeric"
+    },
+    {
+      "id": "D2",
+      "type": "calc",
+      "question": "公积金贷款剩余本金 795755.15 元，月供 4487.78 元，年利率 2.6%，等额本息，还剩多少期？",
+      "expect_tools": ["calc"],
+      "key_points": ["约 224 期"],
+      "expect_number": 224,
+      "tolerance": 1,
+      "judge": "numeric"
+    },
+    {
+      "id": "D3",
+      "type": "calc",
+      "question": "1234567 乘以 8901 等于多少？",
+      "expect_tools": ["calc"],
+      "key_points": ["10988880867"],
+      "expect_number": 10988880867,
+      "tolerance": 0,
+      "judge": "numeric"
+    },
+    {
+      "id": "D4",
+      "type": "calc",
+      "question": "每月存 5000 元，年利率 3%，按月复利，5 年后本息合计多少？",
+      "expect_tools": ["calc"],
+      "key_points": ["约 323000 元"],
+      "expect_number": 323000,
+      "tolerance": 3000,
+      "judge": "numeric"
+    },
+    {
+      "id": "D5",
+      "type": "calc",
+      "question": "一件商品原价 1299 元，打 7.5 折后再减 100 元，实际要付多少？",
+      "expect_tools": ["calc"],
+      "key_points": ["874.25"],
+      "expect_number": 874.25,
+      "tolerance": 0.5,
+      "judge": "numeric"
+    },
+    {
+      "id": "D6",
+      "type": "calc",
+      "question": "1.1 的 12 次方是多少？",
+      "expect_tools": ["calc"],
+      "key_points": ["约 3.1384"],
+      "expect_number": 3.1384,
+      "tolerance": 0.002,
+      "judge": "numeric"
+    },
+    {
+      "id": "E1",
+      "type": "multi",
+      "question": "agent.py 和 qa.py 在处理上下文上有什么不同？",
+      "expect_tools": ["search_docs"],
+      "key_points": ["两者都只保留最近若干轮", "agent.py 保留 8 轮 16 条", "qa.py 保留 10 轮"],
+      "judge": "keypoint"
+    },
+    {
+      "id": "E2",
+      "type": "multi",
+      "question": "这个项目目录里有几个 .py 文件？分别做什么？",
+      "expect_tools": ["list_files"],
+      "key_points": ["2 个", "qa.py 是单轮问答", "agent.py 是会调工具的 Agent"],
+      "judge": "keypoint"
+    },
+    {
+      "id": "E3",
+      "type": "multi",
+      "question": "如果每轮对话消耗 3000 输入 token 和 500 输出 token，问 100 轮需要多少钱？（按 glm-5.3-flash 价格算）",
+      "expect_tools": ["calc"],
+      "key_points": ["用输入 0.8 元/百万、输出 2.8 元/百万", "结果约 0.38 元"],
+      "expect_number": 0.38,
+      "tolerance": 0.05,
+      "judge": "numeric"
+    },
+    {
+      "id": "E4",
+      "type": "multi",
+      "question": "agent.py 里有哪些地方是专门设计来防止模型乱来的？",
+      "expect_tools": ["search_docs"],
+      "key_points": ["calc 的 AST 白名单", "read_file 的二进制扩展名拦截", "文件大小上限", "MAX_STEPS 步数上限"],
+      "judge": "keypoint"
+    },
+    {
+      "id": "E5",
+      "type": "multi",
+      "question": "这个 Agent 在什么情况下会给出不可靠的答案？举两个例子。",
+      "expect_tools": [],
+      "key_points": ["模型可能不调用工具直接凭记忆作答", "调用工具后不采用结果、直接编数字", "资料库不热更新导致读到旧内容"],
+      "judge": "keypoint"
+    },
+    {
+      "id": "E6",
+      "type": "multi",
+      "question": "README 里写的启动方式，和 agent.py 实际一致吗？",
+      "expect_tools": ["search_docs"],
+      "key_points": ["一致，都是 python agent.py", "README 可能缺少最新的环境变量说明"],
+      "judge": "keypoint"
+    }
+  ]
+}

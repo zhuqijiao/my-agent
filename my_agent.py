@@ -21,7 +21,10 @@ def read_file(path):
     if not os.path.exists(path):
         return f"文件 {path} 不存在"
     with open(path, "r", encoding="utf-8") as f:
-        return f.read(3000)
+        text = f.read()
+    chunk = text[:3000]
+    head = f"[文件 {os.path.basename(path)}｜全文 {len(text)} 字符｜本次显示前 {len(chunk)} 字符]\n"
+    return head + chunk
 
 def write_file(path, content):
     full =os.path.abspath(os.path.join(OUTPUT_DIR, path))
@@ -33,14 +36,23 @@ def write_file(path, content):
     return f"已写入 {len(content)} 个字符到 {full}"
 
 def move_file(src, dst):
-    if not os.path.exists(src):
+    src_ok = os.path.exists(src)
+    dst_ok = os.path.exists(dst)
+    if not src_ok and dst_ok:
+        return f"{os.path.basename(dst)} 已经在目标位置了（之前已移动过），无需再动"
+    if not src_ok and not dst_ok:
         return f"源文件{src}不存在"
+    if src_ok and dst_ok:
+        return f"目标{dst}已存在，为避免覆盖没有移动，源原件仍在原处"
     dst_dir = os.path.dirname(dst)
     if dst_dir:
         os.makedirs(dst_dir, exist_ok=True)
-    if os.path.exists(dst):
-        return f"目标{dst}已存在，没有移动，避免覆盖"
-    os.rename(src, dst)
+    try:
+        os.rename(src, dst)
+    except PermissionError:
+        return f"{src}被其他程序占用，关掉打开它的程序再试"
+    except OSError as e:
+        return f"移动失败（可能是跨磁盘）:{e}"
     return f"已移动{os.path.basename(src)}到{dst}"
 
 def list_files(dir_path, start=0):
@@ -238,7 +250,27 @@ def run(question, need_files=0):
         trace["plan"] = plan
 
     while step < max_steps:
+        total = 0
+        for m in messages:
+            if isinstance(m, dict):
+                total += len(str(m.get("content") or ""))
+            else:
+                total += len(str(getattr(m, "content", "") or ""))
+        if total > 6000:
+            trimmed = 0
+            for m in messages[6:-8]:
+                if isinstance(m, dict) and m.get("role") == "tool":
+                    c = m.get("content") or ""
+                    if len(c) > 400:
+                        keep = c[:300].replace("\n", " ")
+                        m["content"] = f"{keep}...（已截短，原文共{len(c)}字符）"
+                        trimmed += 1
+            if trimmed:
+                print(f"[压缩] 截短了 {trimmed} 条")
         step += 1
+        print(f"[第 {step} 步] messages {len(messages)} 条 / {total} 字符")
+
+
         resp = client.chat.completions.create(
             model=MODEL,
             messages=messages,
@@ -268,7 +300,11 @@ def run(question, need_files=0):
         for c in msg.tool_calls:
             args = json.loads(c.function.arguments)
             print(f" [第{step}步] {c.function.name}({args})", end="... ")
-            result = IMPL[c.function.name](**args)
+            try:
+                result = IMPL[c.function.name](**args)
+            except Exception as e:
+                result = f"工具执行出错：{type(e).__name__}:{e}"
+            print(result)
             print(result)
             trace["steps"].append({
                 "seq": len(trace["steps"]) + 1,
@@ -295,4 +331,7 @@ def run(question, need_files=0):
     return "步数用完了"
 
 if __name__ == "__main__":
-    print(run("把 C:\\Users\\ZQJ\\AppData\\Local\\Temp\\messy 目录里的文件按类型整理：文档类（txt、md、docx）移到「文档」子目录，代码类（py）移到「代码」，数据类（json、csv、xlsx）移到「数据」，图片类（png、jpg）移到「图片」，其余移到「其他」。移完告诉我每个目录里有什么。"))
+    print(run(
+        r"读 C:\Users\ZQJ\Doubao\chats\2026-11-06\new-chat-1 目录下所有的 .py 和 .md 文件，每个都用 read_file 读一遍，然后写 output\项目说明.md，逐个说明每个文件是干什么的。",
+        need_files=10,
+    ))
