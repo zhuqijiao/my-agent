@@ -7,6 +7,37 @@ BASE_DIR = os.path.dirname(os.path.abspath(__file__))
 OUTPUT_DIR = os.path.join(BASE_DIR, "output")
 STATE_FILE = os.path.join(BASE_DIR, "state.json")
 
+MEM_FILE = os.path.join(BASE_DIR, "memory.jsonl")
+
+def remember(question, answer, tools_used, ok=True):
+    """任务成功结束时调用，只由代码写"""
+    with open(MEM_FILE, "a", encoding="utf-8") as f:
+        f.write(json.dumps({
+            "time": datetime.now().isoformat(timespec="seconds"),
+            "question": question[:200],
+            "answer": answer[:300],
+            "tools": tools_used,
+            "ok": ok,
+        }, ensure_ascii=False) + "\n")
+
+def recall(question, k=3):
+    """任务开始时调用，取出最相关的几条"""
+    if not os.path.exists(MEM_FILE):
+        return ""
+    rows = [json.loads(l) for l in open(MEM_FILE, encoding="utf-8") if l.strip()]
+    rows = [r for r in rows if r.get("ok")]
+    if not rows:
+        return ""
+    # 第一版别上向量，用最笨的：问题里的字重合越多越相关
+    scored = sorted(rows, key=lambda r: -len(set(question) & set(r["question"])))
+    picked = [r for r in scored[:k] if len(set(question) & set(r["question"])) >= 3]
+    if not picked:
+        return ""
+    lines = ["以下是你以前做过的任务，仅供参考；和当前情况冲突时，一律以当前为准。"]
+    for r in picked:
+        lines.append(f"- {r['time']}｜{r['question']} → {r['answer'][:120]}")
+    return "\n".join(lines)
+
 API_KEY = os.environ.get("LLM_API_KEY", "").strip()
 BASE_URL = os.environ.get("LLM_BASE_URL", "").strip() or "https://open.bigmodel.cn/api/paas/v4"
 MODEL = os.environ.get("LLM_MODEL", "").strip() or "glm-5.3-flash"
@@ -210,11 +241,14 @@ def write_trace(trace):
         f.write(json.dumps(trace, ensure_ascii=False) + "\n")
 
 def run(question, need_files=0):
+    mem = recall(question)
     system = (
         "你是一个助手。不确定的事就说不知道，不要编。\n"
         f"用户的问题是：{question}\n"
-        "不管做到第几步，最终都要回答问题本身。"
+        "不管做到第几步，最终都要回答问题本身。\n"
+        + mem
     )
+
     messages=[
         {"role": "system", "content": system},
         {"role": "user", "content": question},
@@ -290,6 +324,7 @@ def run(question, need_files=0):
                 messages.append({"role": "user", "content": f"你还没做完：至少还需要{need_files - done}次文件操作。继续。"})
                 continue
             trace["answer"] = msg.content
+            remember(question, msg.content, sorted({s["tool"] for s in trace["steps"]}))
             write_trace(trace)
             clear_state()
             return msg.content
@@ -331,7 +366,11 @@ def run(question, need_files=0):
     return "步数用完了"
 
 if __name__ == "__main__":
-    print(run(
-        r"读 C:\Users\ZQJ\Doubao\chats\2026-11-06\new-chat-1 目录下所有的 .py 和 .md 文件，每个都用 read_file 读一遍，然后写 output\项目说明.md，逐个说明每个文件是干什么的。",
-        need_files=10,
-    ))
+    import sys
+    q = sys.argv[1] if len(sys.argv) > 1 else (
+        r"读 C:\Users\ZQJ\Doubao\chats\2026-11-06\new-chat-1 目录下所有的 .py 和 .md 文件，"
+        r"每个都用 read_file 读一遍，然后写 output\项目说明.md，逐个说明每个文件是干什么的。"
+    )
+    need = int(sys.argv[2]) if len(sys.argv) > 2 else 10
+    print(run(q, need_files=need))
+

@@ -1,0 +1,16 @@
+# 运行时产物（含个人使用记录与本地路径，不入库）
+memory.jsonl
+state.json
+
+# 代理运行日志（含完整请求体）
+codex_proxy/logs/
+*.log
+
+# Python
+__pycache__/
+*.pyc
+.venv/
+venv/
+
+# 临时目录
+OpenClaw/
