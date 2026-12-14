@@ -290,6 +290,7 @@ def run(question, need_files=0):
                 total += len(str(m.get("content") or ""))
             else:
                 total += len(str(getattr(m, "content", "") or ""))
+
         if total > 6000:
             trimmed = 0
             for m in messages[6:-8]:
@@ -297,7 +298,7 @@ def run(question, need_files=0):
                     c = m.get("content") or ""
                     if len(c) > 400:
                         keep = c[:300].replace("\n", " ")
-                        m["content"] = f"{keep}...（已截短，原文共{len(c)}字符）"
+                        m["content"] = f"{keep}...（系统压缩：原文共{len(c)}字符，此处仅保留开头）"
                         trimmed += 1
             if trimmed:
                 print(f"[压缩] 截短了 {trimmed} 条")
