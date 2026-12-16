@@ -18,6 +18,7 @@ def remember(question, answer, tools_used, ok=True):
             "answer": answer[:300],
             "tools": tools_used,
             "ok": ok,
+            "kind": guess_kind(question),
         }, ensure_ascii=False) + "\n")
 
 def recall(question, k=3):
@@ -29,13 +30,24 @@ def recall(question, k=3):
     if not rows:
         return ""
     # 第一版别上向量，用最笨的：问题里的字重合越多越相关
-    scored = sorted(rows, key=lambda r: -len(set(question) & set(r["question"])))
+    # 同一个问题只留最新一条（time 是 ISO 格式，字符串比较即时间先后）
+    latest = {}
+    for r in rows:
+        q = r.get("question","")
+        if q not in latest or r.get("time","") > latest[q].get("time",""):
+            latest[q] = r
+    scored = sorted(latest.values(), key=lambda r: -len(set(question) & set(r["question"])))
     picked = [r for r in scored[:k] if len(set(question) & set(r["question"])) >= 3]
     if not picked:
         return ""
     lines = ["以下是你以前做过的任务，仅供参考；和当前情况冲突时，一律以当前为准。"]
     for r in picked:
-        lines.append(f"- {r['time']}｜{r['question']} → {r['answer'][:120]}")
+        kind = r.get("kind") or guess_kind(r.get("question", ""))
+        if kind == "volatile":
+            lines.append(f"- {r['time']}｜{r['question']} → （一次快照，可能已过期，用前自己核实）")
+        else:
+            lines.append(f"- {r['time']}｜{r['question']} → {r['answer'][:120]}")
+
     return "\n".join(lines)
 
 API_KEY = os.environ.get("LLM_API_KEY", "").strip()
@@ -240,6 +252,11 @@ def write_trace(trace):
     with open(os.path.join(d, "trace.jsonl"), "a", encoding="utf-8") as f:
         f.write(json.dumps(trace, ensure_ascii=False) + "\n")
 
+def guess_kind(question):
+    """粗判：统计/即时类问题记为 volatile，其余记为 stable"""
+    volatile_words = ["多少", "几个", "几行", "现在", "当前", "今天", "昨天", "这次", "一共", "总共"]
+    return "volatile" if any(w in question for w in volatile_words) else "stable"
+
 def run(question, need_files=0):
     mem = recall(question)
     system = (
@@ -369,9 +386,7 @@ def run(question, need_files=0):
 if __name__ == "__main__":
     import sys
     q = sys.argv[1] if len(sys.argv) > 1 else (
-        r"读 C:\Users\ZQJ\Doubao\chats\2026-11-06\new-chat-1 目录下所有的 .py 和 .md 文件，"
-        r"每个都用 read_file 读一遍，然后写 output\项目说明.md，逐个说明每个文件是干什么的。"
+        r"这个项目目录里大概有多少个文件？上次你整理过"
     )
-    need = int(sys.argv[2]) if len(sys.argv) > 2 else 10
+    need = int(sys.argv[2]) if len(sys.argv) > 2 else 0
     print(run(q, need_files=need))
-
