@@ -104,6 +104,8 @@ flowchart TD
 
 修法是两层：`写临时文件 → fsync → os.replace` 保证不产生坏档；`load_state` 加 `try/except`，坏档移成 `.bad` 而不是直接崩。
 
+实测方式：手动写一个截断的 `state.json`（内容只有 `{"messages": [`），跑任务。终端打印 `[警告] 存档损坏，已移到 .bad，从头开始`，文件被移成 `state.json.bad`，任务从第一步重新跑通。
+
 ---
 
 ## 核心实验：上下文压缩

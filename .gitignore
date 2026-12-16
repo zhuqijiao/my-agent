@@ -1,6 +1,8 @@
 # 运行时产物（含个人使用记录与本地路径，不入库）
 memory.jsonl
 state.json
+state.json.bad
+state.json.tmp
 
 # 代理运行日志（含完整请求体）
 codex_proxy/logs/
