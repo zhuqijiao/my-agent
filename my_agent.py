@@ -1,6 +1,6 @@
 import os
 import json
-from datetime import datetime
+from datetime import datetime, timedelta
 from openai import OpenAI
 
 BASE_DIR = os.path.dirname(os.path.abspath(__file__))
@@ -9,8 +9,27 @@ STATE_FILE = os.path.join(BASE_DIR, "state.json")
 
 MEM_FILE = os.path.join(BASE_DIR, "memory.jsonl")
 
+def prune(days=30):
+    """清理超过 N 天的 volatile 记忆；stable 永不过期"""
+    if not os.path.exists(MEM_FILE):
+        return
+    rows = [json.loads(l) for l in open(MEM_FILE, encoding="utf-8") if l.strip()]
+    cutoff = (datetime.now() - timedelta(days=days)).isoformat(timespec="seconds")
+    keep = [r for r in rows if r.get("kind") != "volatile" or r.get("time", "") >= cutoff]
+    if len(keep) != len(rows):
+        with open(MEM_FILE, "w", encoding="utf-8") as f:
+            for r in keep:
+                f.write(json.dumps(r, ensure_ascii=False) + "\n")
+        print(f"[记忆清理] 删除 {len(rows) - len(keep)} 条过期快照，剩余 {len(keep)} 条")
+
+def guess_kind(question):
+    """粗判：统计/即时类问题记为 volatile，其余记为 stable"""
+    volatile_words = ["多少", "几个", "几行", "现在", "当前", "今天", "昨天", "这次", "一共", "总共"]
+    return "volatile" if any(w in question for w in volatile_words) else "stable"
+
 def remember(question, answer, tools_used, ok=True):
     """任务成功结束时调用，只由代码写"""
+    prune()
     with open(MEM_FILE, "a", encoding="utf-8") as f:
         f.write(json.dumps({
             "time": datetime.now().isoformat(timespec="seconds"),
@@ -70,7 +89,11 @@ def read_file(path):
     return head + chunk
 
 def write_file(path, content):
-    full =os.path.abspath(os.path.join(OUTPUT_DIR, path))
+    # 模型常自带 output/ 前缀，剥掉避免双重拼接
+    p = path.replace("\\", "/")
+    if p.startswith("output/"):
+        p = p[len("output/"):]
+    full = os.path.abspath(os.path.join(OUTPUT_DIR, p))
     if not full.startswith(OUTPUT_DIR + os.sep):
         return f"不允许写到 {path}，只能写在output目录里"
     os.makedirs(os.path.dirname(full), exist_ok=True)
@@ -252,11 +275,6 @@ def write_trace(trace):
     with open(os.path.join(d, "trace.jsonl"), "a", encoding="utf-8") as f:
         f.write(json.dumps(trace, ensure_ascii=False) + "\n")
 
-def guess_kind(question):
-    """粗判：统计/即时类问题记为 volatile，其余记为 stable"""
-    volatile_words = ["多少", "几个", "几行", "现在", "当前", "今天", "昨天", "这次", "一共", "总共"]
-    return "volatile" if any(w in question for w in volatile_words) else "stable"
-
 def run(question, need_files=0):
     mem = recall(question)
     system = (
@@ -386,7 +404,8 @@ def run(question, need_files=0):
 if __name__ == "__main__":
     import sys
     q = sys.argv[1] if len(sys.argv) > 1 else (
-        r"这个项目目录里大概有多少个文件？上次你整理过"
+        r"读 C:\Users\ZQJ\Doubao\chats\2026-11-06\new-chat-1 目录下所有的 .py 和 .md 文件，"
+        r"每个都用 read_file 读一遍，然后写 output\项目说明.md，逐个说明每个文件是干什么的。"
     )
-    need = int(sys.argv[2]) if len(sys.argv) > 2 else 0
+    need = int(sys.argv[2]) if len(sys.argv) > 2 else 10
     print(run(q, need_files=need))
