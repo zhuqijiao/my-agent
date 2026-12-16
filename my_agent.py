@@ -247,7 +247,8 @@ TOOLS = [
 ]
 
 def save_state(messages, step, trace):
-    with open(STATE_FILE, "w", encoding="utf-8") as f:
+    tmp = STATE_FILE + ".tmp"
+    with open(tmp, "w", encoding="utf-8") as f:
         json.dump(
             {
                 "messages": messages,
@@ -258,12 +259,20 @@ def save_state(messages, step, trace):
             ensure_ascii=False,
             default=lambda o: o.model_dump() if hasattr(o, "model_dump") else str(o),
             )
+        f.flush()
+        os.fsync(f.fileno()) # 确保写入磁盘，不只是进了系统缓存
+    os.replace(tmp, STATE_FILE) # 原子替换：旧文件或新文件，没有中间态
 
 def load_state():
-    if os.path.exists(STATE_FILE):
+    if not os.path.exists(STATE_FILE):
+        return None
+    try:
         with open(STATE_FILE, "r", encoding="utf-8") as f:
             return json.load(f)
-    return None
+    except (json.JSONDecodeError, OSError):
+        print("[警告] 存档损坏，已移到 .bad，从头开始")
+        os.replace(STATE_FILE, STATE_FILE + ".bad") # 留证据，不直接删
+        return None
 
 def clear_state():
     if os.path.exists(STATE_FILE):
