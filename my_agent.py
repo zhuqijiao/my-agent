@@ -246,11 +246,12 @@ TOOLS = [
     },
 ]
 
-def save_state(messages, step, trace):
+def save_state(messages, step, trace, question):
     tmp = STATE_FILE + ".tmp"
     with open(tmp, "w", encoding="utf-8") as f:
         json.dump(
             {
+                "question": question,
                 "messages": messages,
                 "step": step,
                 "trace": trace
@@ -263,16 +264,21 @@ def save_state(messages, step, trace):
         os.fsync(f.fileno()) # 确保写入磁盘，不只是进了系统缓存
     os.replace(tmp, STATE_FILE) # 原子替换：旧文件或新文件，没有中间态
 
-def load_state():
+def load_state(question=None):
     if not os.path.exists(STATE_FILE):
         return None
     try:
         with open(STATE_FILE, "r", encoding="utf-8") as f:
-            return json.load(f)
+            saved = json.load(f)
     except (json.JSONDecodeError, OSError):
         print("[警告] 存档损坏，已移到 .bad，从头开始")
         os.replace(STATE_FILE, STATE_FILE + ".bad") # 留证据，不直接删
         return None
+    if question is not None and saved.get("question") != question:
+        print("[跳过存档] 存档属于另一个问题，本次从头开始")
+        os.replace(STATE_FILE, STATE_FILE + ".stale")
+        return None
+    return saved
 
 def clear_state():
     if os.path.exists(STATE_FILE):
@@ -298,7 +304,7 @@ def run(question, need_files=0):
         {"role": "user", "content": question},
     ]
 
-    saved = load_state()
+    saved = load_state(question)
     if saved:
         print(f"  [恢复] 发现存档，从第 {saved['step']} 步接着跑")
         messages = saved["messages"]
@@ -399,7 +405,7 @@ def run(question, need_files=0):
                 "content": str(result)
             })
 
-        save_state(messages, step, trace)
+        save_state(messages, step, trace, question)
 
         if step >= max_steps and max_steps < 20:
             max_steps += 5
