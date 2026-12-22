@@ -341,9 +341,11 @@ def run(question, need_files=0):
             else:
                 total += len(str(getattr(m, "content", "") or ""))
 
-        if total > 6000:
+        HEAD = 1 # 只保护system
+        TAIL = 6 # 保护最近6条
+        if total > 6000 and len(messages) > HEAD + TAIL + 2:
             trimmed = 0
-            for m in messages[6:-8]:
+            for m in messages[HEAD:-TAIL]:
                 if isinstance(m, dict) and m.get("role") == "tool":
                     c = m.get("content") or ""
                     if len(c) > 400:
@@ -352,6 +354,11 @@ def run(question, need_files=0):
                         trimmed += 1
             if trimmed:
                 print(f"[压缩] 截短了 {trimmed} 条")
+                total = sum(len(str(m.get("content") or "")) if isinstance(m, dict)
+                            else len(str(getattr(m, "content", "") or "")) for m in messages)
+                print(f"[压缩] 压缩后 {total} 字符")
+            else:
+                print(f"[压缩] 触发但无可压内容（消息{len(messages)}条）")
         step += 1
         print(f"[第 {step} 步] messages {len(messages)} 条 / {total} 字符")
 
