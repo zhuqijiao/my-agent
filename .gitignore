@@ -5,6 +5,9 @@ state.json.bad
 state.json.tmp
 state.json.stale
 
+# 个人求职材料
+面试卡片.md
+
 # 代理运行日志（含完整请求体）
 codex_proxy/logs/
 *.log
@@ -17,3 +20,5 @@ venv/
 
 # 临时目录
 OpenClaw/
+lc_try/
+桌面倒计时/

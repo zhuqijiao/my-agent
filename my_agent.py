@@ -75,9 +75,45 @@ MODEL = os.environ.get("LLM_MODEL", "").strip() or "glm-5.3-flash"
 
 client = OpenAI(api_key=API_KEY, base_url=BASE_URL)
 
-def calc(expression):
-    # 计算表达式的值
-    return eval(expression)
+import ast
+import operator
+
+_OPS = {
+    ast.Add: operator.add,
+    ast.Sub: operator.sub,
+    ast.Mult: operator.mul,
+    ast.Div: operator.truediv,
+    ast.Mod: operator.mod,
+    ast.USub: operator.neg,
+}
+
+def _safe(node):
+    if isinstance(node, ast.Expression):
+        return _safe(node.body)
+    if isinstance(node, ast.Constant) and isinstance(node.value, (int, float)):
+        return node.value
+    if isinstance(node, ast.BinOp) and type(node.op) in _OPS:
+        return _OPS[type(node.op)](_safe(node.left), _safe(node.right))
+    if isinstance(node, ast.BinOp) and isinstance(node.op, ast.Pow):
+        base = _safe(node.left)
+        exp = _safe(node.right)
+        if abs(exp) > 100:
+            raise ValueError("指数太大，拒绝计算")
+        return base ** exp
+    if isinstance(node, ast.UnaryOp) and type(node.op) in _OPS:
+        return _OPS[type(node.op)](_safe(node.operand))
+    raise ValueError("表达式里含有不允许的内容")
+
+def calc(expr):
+    if len(str(expr)) > 200:
+        return "表达式太长"
+    try:
+        r = _safe(ast.parse(expr, mode="eval"))
+        if isinstance(r, float) and (r != r or abs(r) == float("inf")):
+            return "calc 出错：结果溢出"
+        return r
+    except Exception as e:
+        return f"calc 出错：{e}"
 
 def read_file(path):
     if not os.path.exists(path):
@@ -137,6 +173,17 @@ def list_files(dir_path, start=0):
         extra = len(files) - start - 10
         lines.append(f"... 还有 {extra} 个未显示，可以用start={start + 10}继续")
     return "\n".join(lines)
+
+IRREVERSIBLE = {"move_file"}
+
+def need_approval(tool_name, args):
+    if tool_name in IRREVERSIBLE:
+        return True
+    if tool_name == "write_file":
+        # 覆盖已有文件才危险，新建不危险
+        p = os.path.join(OUTPUT_DIR, str(args.get("path", "")).lstrip("/"))
+        return os.path.exists(p)
+    return False
 
 IMPL = {
     "calc": calc,
@@ -394,7 +441,15 @@ def run(question, need_files=0):
             args = json.loads(c.function.arguments)
             print(f" [第{step}步] {c.function.name}({args})", end="... ")
             try:
-                result = IMPL[c.function.name](**args)
+                if need_approval(c.function.name, args):
+                    print(f"\n[需确认] {c.function.name}({args})")
+                    ans = input("执行？(y/n) ").strip().lower()
+                    if ans != "y":
+                        result = f"用户拒绝执行该操作。请换一种方式，或询问用户。"
+                    else:
+                        result = IMPL[c.function.name](**args)
+                else:
+                    result = IMPL[c.function.name](**args)
             except Exception as e:
                 result = f"工具执行出错：{type(e).__name__}:{e}"
             print(result)
